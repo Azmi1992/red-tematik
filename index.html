@@ -645,6 +645,20 @@ function beranda() {
   <section class="blok"><h2>Telusuri menurut alur pertanyaan</h2><p class="sub">Mulai dari perkembangan terkini, lanjut ke penggerak pertumbuhan, struktur produksi, lalu respons fiskal dan kebijakan.</p>
    <div class="grid g4">${NAV.slice(1, 5).map(b => `<article class="kartu bagkartu" data-bag="${b.id}"><div class="no">${b.no}</div><h3>${esc(b.nama)}</h3><p>${esc(b.tanya)}</p><ul>${b.topik.map(t => `<li>${esc(t.nama)}</li>`).join('')}</ul></article>`).join('')}</div></section>`;
 }
+/* 23-12-2026: judul dan paragraf Beranda ditulis ChatGPT (repositori dailybrief, red_tematik/narasi_red.py) setiap kali data portal
+   berubah. Narasi dipakai hanya bila kuncinya sama dengan data yang tampil; selain itu, atau tanpa internet, kalimat bawaan tetap tampil. */
+const URL_NARASI = 'https://raw.githubusercontent.com/Azmi1992/dailybrief/main/red_tematik/narasi.json';
+const kunciNarasi = sp => [sp.periode, sp.pdb.toFixed(2), ...[...sp.pengeluaran, ...sp.lapangan_usaha].map(x => `${x.k}:${x.g.toFixed(2)}:${x.andil.toFixed(2)}`)].join('|');
+async function muatNarasi() {
+  try {
+    const r = await fetch(URL_NARASI, {cache: 'no-cache'}); if (!r.ok) return;
+    const d = await r.json();
+    if (d.kunci !== kunciNarasi(P.sumber_pertumbuhan) || !d.judul || !d.paragraf) return;
+    P.headline = d.judul; P.lead = d.paragraf;
+    const hero = st.bag === 'beranda' && $('#isi .hero');
+    if (hero) { hero.querySelector('h1').textContent = d.judul; hero.querySelector('p').textContent = d.paragraf; }
+  } catch (e) { /* kalimat bawaan tetap tampil */ }
+}
 const NATIF_TANYA = {sumber: 'Komponen mana yang menyumbang pertumbuhan ekonomi triwulan terakhir?', neraca: 'Bagaimana profitabilitas, likuiditas, dan solvabilitas emiten nonkeuangan bergerak?', insentif: 'Fasilitas pajak investasi mana yang paling banyak dimanfaatkan, oleh sektor apa?', agenda: 'Strategi apa yang diperlukan untuk akselerasi dan stabilisasi?', baca: 'Bagaimana angka di portal ini dihitung dan dibaca?', denyut: 'Bagaimana posisi 39 indikator bulanan terhadap distribusi lima tahunnya?'};
 function ikhtisar(b) {
   if (b.id !== 'terkini') return `<div class="jejak"><b>${b.no}</b> · Ikhtisar</div><header class="rt-hero rt-hero-besar"><div class="rt-hero-t"><span class="rt-hero-e">${esc(b.no)} · ${b.topik.length} topik · ${b.topik.reduce((a, t) => a + t.hal.length, 0)} halaman</span><h1>${esc(b.nama)}</h1><p>${esc(b.tanya)}</p></div></header>
@@ -1040,6 +1054,7 @@ document.addEventListener('click', e => {
 });
 $('#sisi-pilih').addEventListener('change', e => ke(e.target.value));
 addEventListener('popstate', () => ke(location.hash, false));
+muatNarasi();
 
 /* ======================================================== PENCARIAN */
 const CARI = HAL.map(h => ({id: h.id, j: h.label, k: (NAV.find(b => b.id === h.bag).nama) + ' › ' + NAV.find(b => b.id === h.bag).topik.find(t => t.id === h.top).nama, q: h.tanya || ''}));
