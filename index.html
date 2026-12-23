@@ -520,10 +520,28 @@ function pasangPemilih(fr, d, mod) {
     const panel = e.target.closest('.ph2-k') && d.querySelector('.ph2-panel');
     if (panel) { const y = panel.getBoundingClientRect().top + fr.getBoundingClientRect().top; if (y < 0 || y > window.innerHeight - 260) gulir(panel); return; }
     const a = e.target.closest('[data-ind]'); if (!a) return;
-    const t = halMod(mod, a.dataset.ke || 'jaring');
-    if (t && t.id !== st.hal) { ke(t.id); return; }
-    gulir(p);
+    if (fr.contentDocument === d) gulir(p); // bila halaman berpindah (ikutiModul), bingkai sudah dimuat ulang
   });
+}
+/* 23-12-2026: tombol "Bagian berikutnya" dan tautan rincian di dalam modul memanggil show() milik modul. Isinya berganti,
+   tetapi judul, menu, dan alamat portal tertinggal. Panggilan itu kini diteruskan ke halaman portal yang sesuai. */
+function ikutiModul(fr, mod) {
+  const w = fr.contentWindow, asli = w.show; if (typeof asli !== 'function') return;
+  const memuat = (h, id) => h && h.t === 'm' && h.mod === mod && (h.grp === id || (h.anggota || []).includes(id));
+  w.show = function (id) {
+    const kini = halById(st.hal);
+    const t = memuat(kini, id) ? kini : HAL.find(h => h.t === 'm' && h.mod === mod && h.grp === id) || HAL.find(h => memuat(h, id));
+    const rinci = t && id !== t.grp;
+    if (!t || t === kini) { const r = asli.apply(this, arguments); if (rinci) setTimeout(() => keSub(fr, id), 200); return r; }
+    if (rinci) fr.addEventListener('load', () => setTimeout(() => keSub(fr, id), 600), {once: true});
+    ke(t.id);
+  };
+}
+/* Angka utama Tarif Impor ada di header.hero yang disembunyikan; ditampilkan lagi di halaman Profil tarif. */
+function pasangAngkaTarif(fr, d) {
+  const k = d.querySelector('header.hero #kpi'), m = d.querySelector('main'); if (!k || !m || fr._hal?.grp !== 'profil') return;
+  k.style.cssText = 'margin:0 0 18px;padding:16px;border-radius:14px;background:linear-gradient(100deg,#001A4D,#00508F)';
+  m.prepend(k);
 }
 function pasangModul(h, wadah) {
   let fr = bingkai.get(h.mod);
@@ -540,6 +558,8 @@ function pasangModul(h, wadah) {
         fr._jam = setInterval(() => { if (fr.isConnected) ukur(fr); }, 700);
         d.addEventListener('click', () => setTimeout(() => ukur(fr), 80));
         pasangPemilih(fr, d, h.mod);
+        pasangAngkaTarif(fr, d);
+        ikutiModul(fr, h.mod);
       } catch (_) {}
     });
     fr.srcdoc = htmlModul(h.mod);
